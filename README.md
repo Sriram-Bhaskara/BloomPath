@@ -43,6 +43,16 @@ Built as a CSE Mini Project at **CMRIT**, aligned with **UN SDG 4 — Quality Ed
 | 👤 **Guest Mode** | Try the full app instantly with zero sign-up |
 | 📴 **Installable & Offline** | Service-worker cache means it keeps working with no internet after first load |
 
+## 📸 Screenshots
+
+<table>
+<tr>
+<td align="center"><img src="assets/screenshots/student-learning-path.jpg" width="320"/><br/><sub><b>Student Learning Path</b> — grade strip, mascot guide, diagnostic quick-check</sub></td>
+<td align="center"><img src="assets/screenshots/lesson-player.jpg" width="320"/><br/><sub><b>Animated Lesson Player</b> — narrated, step-by-step Canvas scenes</sub></td>
+<td align="center"><img src="assets/screenshots/teacher-dashboard.jpg" width="320"/><br/><sub><b>Teacher Dashboard</b> — live accuracy, mastery, and CSV export</sub></td>
+</tr>
+</table>
+
 ## 🚀 Quick Start
 
 BloomPath is a pure client-side app — no build step, no `npm install`.
