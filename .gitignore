@@ -1,0 +1,29 @@
+# OS files
+Thumbs.db
+Desktop.ini
+.DS_Store
+
+# IDE
+.vscode/
+.idea/
+
+# Claude Code local settings (may contain secrets)
+.claude/settings.local.json
+
+# Node modules (scratchpad/test tooling)
+node_modules/
+
+# Environment secrets
+.env
+.env.*
+
+# Runway ML generated videos (too large for git)
+assets/media/*.mp4
+
+# Python cache
+__pycache__/
+*.pyc
+
+# Temporary files
+*.tmp
+*.bak
