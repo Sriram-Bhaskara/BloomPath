@@ -5246,7 +5246,7 @@
             engineState.lessonCardIdx = 0;
             engineState.qIdx = 0;
             syncProgressToDB();
-            renderEngineStage();
+            launchAnimatedVideoForCurrentTopic();
           } else {
             if (currentTopic.prereq) {
               const prevIdx = topicsList.findIndex(t => t.id === currentTopic.prereq);
@@ -5262,7 +5262,7 @@
             engineState.lessonCardIdx = 0;
             engineState.qIdx = 0;
             syncProgressToDB();
-            renderEngineStage();
+            launchAnimatedVideoForCurrentTopic();
           }
         }
       }, 900);
