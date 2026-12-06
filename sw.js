@@ -2,10 +2,12 @@
 // Strategy: cache-first for the single-file app, with a safe update path.
 // Bump CACHE_VERSION on any index.html change so clients refresh.
 
-const CACHE_VERSION = 'bloompath-v3';
+const CACHE_VERSION = 'bloompath-v4';
 const CORE_ASSETS = [
   './',
-  './index.html'
+  './index.html',
+  './assets/fonts/nunito-latin.woff2',
+  './assets/fonts/OpenDyslexic-Regular.woff'
 ];
 
 self.addEventListener('install', event => {
