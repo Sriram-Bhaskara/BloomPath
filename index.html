@@ -26,6 +26,14 @@
       font-display: swap;
       src: url(assets/fonts/OpenDyslexic-Regular.woff) format('woff');
     }
+    @font-face {
+      font-family: 'Pacifico';
+      font-style: normal;
+      font-weight: 400;
+      font-display: swap;
+      src: url(assets/fonts/pacifico-latin.woff2) format('woff2');
+      unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+    }
   </style>
   <style>
     :root {
@@ -303,11 +311,11 @@
 
     .hero-band {
       position: relative;
-      height: 150px;
+      height: 220px;
       margin: 1rem 0 1.5rem;
       overflow: hidden;
       border-radius: var(--radius-lg);
-      background: linear-gradient(180deg, #DCF1FF 0%, #EFF9FF 58%, #FFFDF7 100%);
+      background: linear-gradient(120deg, #BFE6FF 0%, #D7D2FF 35%, #FFE2F3 65%, #FFF3C4 100%);
       border: var(--stroke-strong) solid var(--border);
     }
     .hero-sun {
@@ -323,8 +331,32 @@
       opacity: 0.9;
       filter: drop-shadow(0 2px 6px rgba(15, 23, 42, 0.12));
     }
-    .hero-cloud { top: 35px; left: 60px; }
-    .hero-cloud--small { top: 95px; left: 210px; font-size: 1.9rem; opacity: 0.85; }
+    .hero-cloud { top: 35px; left: 60px; animation: hero-float 5s ease-in-out infinite; }
+    .hero-cloud--small { top: 95px; left: 210px; font-size: 1.9rem; opacity: 0.85; animation: hero-float 4s ease-in-out infinite 0.6s; }
+    .hero-sun { animation: hero-float 6s ease-in-out infinite; }
+
+    .hero-band-text {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      text-align: center;
+      font-weight: 400;
+      font-family: 'Pacifico', cursive;
+      font-size: 2.3rem;
+      padding: 0 1rem;
+      background: linear-gradient(90deg, var(--blue), var(--purple), var(--coral));
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      filter: drop-shadow(0 2px 6px rgba(255, 255, 255, 0.6));
+      animation: hero-float 4s ease-in-out infinite;
+    }
+
+    @keyframes hero-float {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-8px); }
+    }
 
     .step-strip {
       display: flex;
@@ -496,7 +528,7 @@
     }
     .path-nodes {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(82px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
       gap: 0.5rem;
       margin-top: 0.65rem;
     }
@@ -504,11 +536,21 @@
       border: 2px solid var(--border);
       background: var(--bg);
       border-radius: 14px;
-      padding: 0.5rem 0.35rem;
+      padding: 0.55rem 0.4rem;
       text-align: center;
       font-weight: 900;
       font-size: 0.9rem;
       cursor: pointer;
+    }
+    .path-node .path-node-label {
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      line-height: 1.2;
+      margin-top: 0.2rem;
+      font-size: 0.72rem;
     }
     .path-node.active { background: var(--yellow); color: #0F172A; border-color: #0F172A; }
     .path-node.passed { background: #DCFCE7; color: #166534; border-color: #22C55E; }
@@ -516,7 +558,7 @@
 
     @media (max-width: 1180px) {
       .path-nodes { display: flex; overflow-x: auto; padding-bottom: 0.4rem; }
-      .path-node { flex: 0 0 96px; }
+      .path-node { flex: 0 0 136px; }
     }
 
     /* MASCOT & ENGINE STAGE */
@@ -2128,10 +2170,11 @@
     <!-- VIEW 1: ROLE SELECTOR (STUDENT / TEACHER / PRINCIPAL) -->
     <section id="view-role-select">
       <!-- HERO BAND -->
-      <div class="hero-band" aria-hidden="true">
-        <span class="hero-sun">☀️</span>
-        <span class="hero-cloud">☁️</span>
-        <span class="hero-cloud hero-cloud--small">☁️</span>
+      <div class="hero-band">
+        <span class="hero-sun" aria-hidden="true">☀️</span>
+        <span class="hero-cloud" aria-hidden="true">☁️</span>
+        <span class="hero-cloud hero-cloud--small" aria-hidden="true">☁️</span>
+        <span class="hero-band-text">Adaptive Learning for Every Mind</span>
       </div>
 
       <!-- HERO COPY -->
@@ -4963,7 +5006,7 @@
         item.className = `rem-item ${isDone ? 'done' : isCurrent ? 'current' : ''}`;
         const statusIcon = isDone ? '✅ Done' : isCurrent ? '📍 Current' : '⏳ Left';
         item.innerHTML = `
-          <span><strong>G${t.g}:</strong> ${t.name.split(',')[0]}</span>
+          <span><strong>G${t.g}:</strong> ${t.name.split(/,(?=\s)/)[0]}</span>
           <span style="font-size:0.8rem; white-space:nowrap;">${statusIcon}</span>
         `;
         item.onclick = () => jumpToTopicIndex(idx, 'diagnostic');
@@ -4982,7 +5025,7 @@
         else if (engineState.passedTopics.has(t.id)) div.classList.add('passed');
         else if (engineState.steppedBackTopics.has(t.id)) div.classList.add('stepped-back');
 
-        div.innerHTML = `G${t.g}<br><span style="font-size:0.75rem;">${t.name.split(',')[0].split(' ').slice(0, 2).join(' ')}</span>`;
+        div.innerHTML = `G${t.g}<span class="path-node-label">${t.name.split(/,(?=\s)/)[0]}</span>`;
         div.title = `Grade ${t.g}: ${t.name}`;
         div.onclick = () => jumpToTopicIndex(idx, 'diagnostic');
         container.appendChild(div);
