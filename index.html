@@ -1408,6 +1408,10 @@
       margin-top: 0.75rem;
     }
 
+    @media (max-width: 800px) {
+      #view-parent [style*="grid-template-columns: 1fr 1fr"] { grid-template-columns: 1fr !important; }
+    }
+
     /* TEACHER SUBJECT PICKER MODAL */
     .modal-overlay {
       position: fixed;
@@ -2218,6 +2222,13 @@
           <div style="margin-top:1.1rem;"><span class="btn btn-teal">Enter as Principal 📊</span></div>
         </div>
 
+        <div class="role-card" onclick="openAuthScreen('parent')">
+          <div class="role-disc">👨‍👩‍👧</div>
+          <h2>Parent Portal</h2>
+          <p>Enter your child's email to see their full Maths & Science progress, graphs, and detailed analytics.</p>
+          <div style="margin-top:1.1rem;"><span class="btn btn-coral">Enter as Parent 👪</span></div>
+        </div>
+
         <div class="role-card" onclick="startGuestSession()" style="border-style:dashed;">
           <div class="role-disc">👋</div>
           <h2>Try as Guest</h2>
@@ -2286,6 +2297,12 @@
           <div class="form-group">
             <label for="auth-password">Password</label>
             <input type="password" id="auth-password" required placeholder="Enter password" minlength="4" />
+          </div>
+
+          <div class="form-group hidden" id="parent-child-email-wrapper">
+            <label for="auth-child-email">Child's Student Email</label>
+            <input type="email" id="auth-child-email" placeholder="child@school.org" />
+            <span style="font-size:0.8rem; color:var(--text-muted); font-weight:700;">Enter the email your child uses to log in as a Student.</span>
           </div>
 
           <button type="submit" class="btn btn-green" id="auth-submit-btn" style="width:100%;">Log In & Continue 🚀</button>
@@ -2552,6 +2569,58 @@
       </div>
     </section>
 
+    <!-- VIEW: PARENT DASHBOARD -->
+    <section id="view-parent" class="hidden">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.75rem;">
+        <div>
+          <h2 style="font-size:1.75rem; font-weight:900;">👨‍👩‍👧 Parent Dashboard</h2>
+          <p style="color:var(--text-muted); font-weight:700;" id="parent-child-info"></p>
+        </div>
+        <button class="btn btn-coral" onclick="exportParentCSV()">📥 Download Progress Report (CSV)</button>
+      </div>
+
+      <div class="kpi-grid" id="parent-kpi-grid">
+        <div class="kpi-card kpi--maths"><div>Maths Grade Level</div><div class="kpi-val ink-maths" id="par-maths-grade">—</div></div>
+        <div class="kpi-card kpi--science"><div>Science Grade Level</div><div class="kpi-val ink-science" id="par-science-grade">—</div></div>
+        <div class="kpi-card kpi--maths"><div>Maths Accuracy</div><div class="kpi-val ink-maths" id="par-maths-acc">—</div></div>
+        <div class="kpi-card kpi--science"><div>Science Accuracy</div><div class="kpi-val ink-science" id="par-science-acc">—</div></div>
+        <div class="kpi-card"><div>Total Stars Earned</div><div class="kpi-val" id="par-total-stars">0 ⭐</div></div>
+        <div class="kpi-card"><div>Overall Completion</div><div class="kpi-val" id="par-overall-pct">0%</div></div>
+      </div>
+
+      <div class="comparison-card">
+        <h3 style="font-size:1.35rem; font-weight:900; margin-bottom:0.75rem;">📊 Maths vs Science — Side-by-Side Comparison</h3>
+        <div id="parent-comparison-bars"></div>
+      </div>
+
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:1.25rem; margin-top:1.25rem;">
+        <div class="comparison-card">
+          <h3 style="font-size:1.15rem; font-weight:900; margin-bottom:0.5rem;">📈 Progress Graph</h3>
+          <canvas id="parent-progress-chart" width="560" height="320" style="width:100%; height:auto;"></canvas>
+        </div>
+        <div class="comparison-card">
+          <h3 style="font-size:1.15rem; font-weight:900; margin-bottom:0.5rem;">🎯 Accuracy Comparison</h3>
+          <canvas id="parent-accuracy-chart" width="560" height="320" style="width:100%; height:auto;"></canvas>
+        </div>
+      </div>
+
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:1.25rem; margin-top:1.25rem;">
+        <div class="comparison-card">
+          <h3 class="ink-maths" style="font-size:1.15rem; font-weight:900; margin-bottom:0.6rem;">📐 Mathematics — Detailed Grade Breakdown</h3>
+          <div id="parent-maths-detail"></div>
+        </div>
+        <div class="comparison-card">
+          <h3 class="ink-science" style="font-size:1.15rem; font-weight:900; margin-bottom:0.6rem;">🔬 Science — Detailed Grade Breakdown</h3>
+          <div id="parent-science-detail"></div>
+        </div>
+      </div>
+
+      <div class="comparison-card" style="margin-top:1.25rem;">
+        <h3 style="font-size:1.15rem; font-weight:900; margin-bottom:0.5rem;">🗺️ Remaining Syllabus — What's Left to Learn</h3>
+        <div id="parent-remaining"></div>
+      </div>
+    </section>
+
     <!-- TEACHER SUBJECT CHOICE POPUP -->
     <div id="teacher-subject-modal" class="modal-overlay hidden" onclick="if (event.target === this) closeTeacherSubjectPopup()">
       <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="teacher-subject-modal-title">
@@ -2784,10 +2853,16 @@
       }
 
       return {
-        async signUpUser({ role, name, email, password, grade, avatar, subject }) {
+        async signUpUser({ role, name, email, password, grade, avatar, subject, childEmail }) {
           const users = ensureSeeded();
           const key = email.toLowerCase();
           if (users[key]) throw new Error('An account with this email already exists. Please log in.');
+          if (role === 'parent') {
+            const childKey = (childEmail || '').toLowerCase();
+            if (!childKey) throw new Error('Please enter your child\'s student email address.');
+            const childUser = users[childKey];
+            if (!childUser || childUser.role !== 'student') throw new Error('No student account found with that email. Your child must sign up as a Student first.');
+          }
           const uid = `${role}_${Date.now()}`;
           const profile = {
             uid,
@@ -2798,6 +2873,7 @@
             avatar: avatar || '🐱',
             activeSubject: 'maths',
             subject: role === 'teacher' ? (subject || 'maths') : null,
+            childEmail: role === 'parent' ? (childEmail || '').toLowerCase() : null,
             lastActive: Date.now(),
             subjects: role === 'student' ? {
               maths: window.createDefaultSubjectState(grade, 'maths'),
@@ -2810,7 +2886,7 @@
           return profile;
         },
 
-        async loginUser({ email, password, role, subject }) {
+        async loginUser({ email, password, role, subject, childEmail }) {
           const users = ensureSeeded();
           const key = email.toLowerCase();
           const user = users[key];
@@ -2818,8 +2894,15 @@
             throw new Error('Invalid email or password.');
           }
           if (role && user.role !== role) {
-            const roleLabel = user.role === 'teacher' ? 'a Teacher' : user.role === 'principal' ? 'a Principal' : 'a Student';
+            const roleLabel = user.role === 'teacher' ? 'a Teacher' : user.role === 'principal' ? 'a Principal' : user.role === 'parent' ? 'a Parent' : 'a Student';
             throw new Error(`This account is registered as ${roleLabel}. Please use the ${user.role} portal.`);
+          }
+          if (role === 'parent' && childEmail) {
+            const childKey = childEmail.toLowerCase();
+            const childUser = users[childKey];
+            if (!childUser || childUser.role !== 'student') throw new Error('No student account found with that child email.');
+            user.childEmail = childKey;
+            saveUsers(users);
           }
           if (user.role === 'teacher') {
             const registered = user.subject || null;
@@ -2851,6 +2934,13 @@
         async getAllStudents() {
           const users = ensureSeeded();
           return Object.values(users).filter(u => u.role === 'student');
+        },
+
+        getStudentByEmail(email) {
+          const users = ensureSeeded();
+          const key = (email || '').toLowerCase();
+          const user = users[key];
+          return (user && user.role === 'student') ? user : null;
         },
 
         restoreActiveSession() {
@@ -4624,7 +4714,7 @@
     }
 
     function switchView(viewId) {
-      ['view-role-select', 'view-auth', 'view-engine', 'view-lesson', 'view-game', 'view-teacher', 'view-principal'].forEach(id => {
+      ['view-role-select', 'view-auth', 'view-engine', 'view-lesson', 'view-game', 'view-teacher', 'view-principal', 'view-parent'].forEach(id => {
         document.getElementById(id).classList.add('hidden');
       });
       document.getElementById(viewId).classList.remove('hidden');
@@ -4695,6 +4785,8 @@
       document.getElementById('auth-error-box').classList.add('hidden');
       document.getElementById('auth-form').reset();
 
+      document.getElementById('parent-child-email-wrapper').classList.add('hidden');
+
       if (role === 'student') {
         document.getElementById('auth-role-badge').innerText = '🎒 Student Portal';
         document.getElementById('auth-role-badge').style.color = 'var(--blue)';
@@ -4712,6 +4804,14 @@
         document.getElementById('auth-subtext').innerText = `You chose ${label}. This teacher account can only see ${label} progress — the Principal sees both subjects.`;
         document.getElementById('student-avatar-wrapper').classList.add('hidden');
         document.getElementById('student-grade-wrapper').classList.add('hidden');
+      } else if (role === 'parent') {
+        document.getElementById('auth-role-badge').innerText = '👨‍👩‍👧 Parent Portal';
+        document.getElementById('auth-role-badge').style.color = 'var(--coral)';
+        document.getElementById('auth-heading').innerText = 'Parent Sign Up / Login';
+        document.getElementById('auth-subtext').innerText = 'Log in to view your child\'s detailed progress across Maths & Science.';
+        document.getElementById('student-avatar-wrapper').classList.add('hidden');
+        document.getElementById('student-grade-wrapper').classList.add('hidden');
+        document.getElementById('parent-child-email-wrapper').classList.remove('hidden');
       } else {
         document.getElementById('auth-role-badge').innerText = '🏫 Principal Portal';
         document.getElementById('auth-role-badge').style.color = 'var(--teal)';
@@ -4740,6 +4840,8 @@
         document.getElementById('auth-name').required = false;
         document.getElementById('auth-submit-btn').innerText = 'Log In & Continue 🚀';
       }
+      const childField = document.getElementById('auth-child-email');
+      if (childField) childField.required = (authPortalRole === 'parent' && mode === 'signup');
     }
 
     function selectAvatar(emoji, el) {
@@ -4758,6 +4860,7 @@
       const password = document.getElementById('auth-password').value;
       const name = document.getElementById('auth-name').value.trim();
       const grade = parseInt(document.getElementById('auth-grade').value, 10) || 1;
+      const childEmail = document.getElementById('auth-child-email').value.trim();
 
       submitBtn.disabled = true;
       submitBtn.innerText = 'Connecting... ⏳';
@@ -4772,14 +4875,16 @@
             password,
             grade,
             avatar: selectedAvatar,
-            subject: authPortalRole === 'teacher' ? authPortalSubject : null
+            subject: authPortalRole === 'teacher' ? authPortalSubject : null,
+            childEmail: authPortalRole === 'parent' ? childEmail : null
           });
         } else {
           profile = await window.BloomDB.loginUser({
             email,
             password,
             role: authPortalRole,
-            subject: authPortalSubject
+            subject: authPortalSubject,
+            childEmail: authPortalRole === 'parent' ? childEmail : null
           });
         }
 
@@ -4853,6 +4958,11 @@
         document.getElementById('student-top-nav').classList.add('hidden');
         switchView('view-principal');
         refreshPrincipalDashboard();
+      } else if (profile.role === 'parent') {
+        badge.innerText = `👨‍👩‍👧 ${profile.name} • Parent`;
+        document.getElementById('student-top-nav').classList.add('hidden');
+        switchView('view-parent');
+        refreshParentDashboard();
       } else {
         document.getElementById('student-top-nav').classList.remove('hidden');
         const initialSub = profile.activeSubject || 'maths';
@@ -8698,6 +8808,344 @@
     }
 
     // =========================================================================
+    // 8b. PARENT DASHBOARD
+    // =========================================================================
+    let parentChildProfile = null;
+
+    async function refreshParentDashboard() {
+      if (!currentUserProfile || currentUserProfile.role !== 'parent') return;
+      const childEmail = currentUserProfile.childEmail;
+      parentChildProfile = window.BloomDB.getStudentByEmail(childEmail);
+
+      if (!parentChildProfile) {
+        document.getElementById('parent-child-info').innerText = 'No student found for the linked email. Please log out and re-link.';
+        return;
+      }
+
+      const child = parentChildProfile;
+      document.getElementById('parent-child-info').innerText = `Viewing progress for ${child.avatar || '🐱'} ${child.name} (${child.email})`;
+
+      const mRec = (child.subjects && child.subjects.maths) || window.createDefaultSubjectState(1, 'maths');
+      const sRec = (child.subjects && child.subjects.science) || window.createDefaultSubjectState(1, 'science');
+
+      const mAcc = mRec.firstTryAccuracy || 0;
+      const sAcc = sRec.firstTryAccuracy || 0;
+      const mDone = (mRec.checkpoint && mRec.checkpoint.passedTopics) ? mRec.checkpoint.passedTopics.length : 0;
+      const sDone = (sRec.checkpoint && sRec.checkpoint.passedTopics) ? sRec.checkpoint.passedTopics.length : 0;
+      const mStars = mRec.stars || 0;
+      const sStars = sRec.stars || 0;
+
+      document.getElementById('par-maths-grade').innerText = `Grade ${mRec.grade}`;
+      document.getElementById('par-science-grade').innerText = `Grade ${sRec.grade}`;
+      document.getElementById('par-maths-acc').innerText = `${mAcc}%`;
+      document.getElementById('par-science-acc').innerText = `${sAcc}%`;
+      document.getElementById('par-total-stars').innerText = `${mStars + sStars} ⭐`;
+      const overallPct = Math.round(((mDone + sDone) / 20) * 100);
+      document.getElementById('par-overall-pct').innerText = `${overallPct}%`;
+
+      const mCompletionPct = Math.round((mDone / 10) * 100);
+      const sCompletionPct = Math.round((sDone / 10) * 100);
+      const mComposite = Math.round((mAcc + mCompletionPct) / 2);
+      const sComposite = Math.round((sAcc + sCompletionPct) / 2);
+
+      let verdict = '';
+      if (mComposite > sComposite) verdict = `🏆 Stronger in Mathematics (+${mComposite - sComposite}% ahead of Science)`;
+      else if (sComposite > mComposite) verdict = `🏆 Stronger in Science (+${sComposite - mComposite}% ahead of Mathematics)`;
+      else verdict = `⚖️ Balanced — equal progress in both subjects (${mComposite}%)`;
+
+      document.getElementById('parent-comparison-bars').innerHTML = `
+        <div class="comp-bars-wrap">
+          <div class="comp-metric-row">
+            <div style="font-weight:900; margin-bottom:0.4rem;">Overall Progress Score</div>
+            <div class="ink-maths" style="font-size:0.88rem; font-weight:800;">📐 Maths: ${mComposite}%</div>
+            <div class="comp-bar-track"><div class="comp-bar-fill" style="width:${Math.max(mComposite, 6)}%; background:var(--blue); color:#0F172A;">${mComposite}%</div></div>
+            <div class="ink-science" style="font-size:0.88rem; font-weight:800; margin-top:0.55rem;">🔬 Science: ${sComposite}%</div>
+            <div class="comp-bar-track"><div class="comp-bar-fill" style="width:${Math.max(sComposite, 6)}%; background:var(--green); color:#064E3B;">${sComposite}%</div></div>
+          </div>
+          <div class="comp-metric-row">
+            <div style="font-weight:900; margin-bottom:0.4rem;">First-Try Accuracy</div>
+            <div class="ink-maths" style="font-size:0.88rem; font-weight:800;">📐 Maths: ${mAcc}% (${mRec.firstTryCorrect || 0}/${mRec.totalQuestionsSeen || 0})</div>
+            <div class="comp-bar-track"><div class="comp-bar-fill" style="width:${Math.max(mAcc, 6)}%; background:var(--blue); color:#0F172A;">${mAcc}%</div></div>
+            <div class="ink-science" style="font-size:0.88rem; font-weight:800; margin-top:0.55rem;">🔬 Science: ${sAcc}% (${sRec.firstTryCorrect || 0}/${sRec.totalQuestionsSeen || 0})</div>
+            <div class="comp-bar-track"><div class="comp-bar-fill" style="width:${Math.max(sAcc, 6)}%; background:var(--green); color:#064E3B;">${sAcc}%</div></div>
+          </div>
+          <div class="comp-metric-row">
+            <div style="font-weight:900; margin-bottom:0.4rem;">Grades Completed (out of 10)</div>
+            <div class="ink-maths" style="font-size:0.88rem; font-weight:800;">📐 Maths: ${mDone}/10 (${mCompletionPct}%)</div>
+            <div class="comp-bar-track"><div class="comp-bar-fill" style="width:${Math.max(mCompletionPct, 6)}%; background:var(--blue); color:#0F172A;">${mDone}/10</div></div>
+            <div class="ink-science" style="font-size:0.88rem; font-weight:800; margin-top:0.55rem;">🔬 Science: ${sDone}/10 (${sCompletionPct}%)</div>
+            <div class="comp-bar-track"><div class="comp-bar-fill" style="width:${Math.max(sCompletionPct, 6)}%; background:var(--green); color:#064E3B;">${sDone}/10</div></div>
+          </div>
+        </div>
+        <div class="comp-verdict-banner">${verdict}</div>
+      `;
+
+      renderParentProgressChart(mDone, sDone, mAcc, sAcc, mStars, sStars);
+      renderParentAccuracyChart(mAcc, sAcc, mRec, sRec);
+      renderParentGradeDetails('maths', mRec, 'parent-maths-detail');
+      renderParentGradeDetails('science', sRec, 'parent-science-detail');
+      renderParentRemaining(mRec, sRec, mDone, sDone);
+    }
+
+    function renderParentProgressChart(mDone, sDone, mAcc, sAcc, mStars, sStars) {
+      const canvas = document.getElementById('parent-progress-chart');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      const W = canvas.width, H = canvas.height;
+      ctx.clearRect(0, 0, W, H);
+
+      const metrics = [
+        { label: 'Grades Done', m: mDone, s: sDone, max: 10 },
+        { label: 'Accuracy %', m: mAcc, s: sAcc, max: 100 },
+        { label: 'Stars', m: mStars, s: sStars, max: Math.max(mStars, sStars, 1) }
+      ];
+
+      const barW = 40;
+      const groupGap = 80;
+      const chartLeft = 80;
+      const chartTop = 30;
+      const chartBottom = H - 50;
+      const chartHeight = chartBottom - chartTop;
+
+      ctx.strokeStyle = '#E2E8F0';
+      ctx.lineWidth = 1;
+      for (let i = 0; i <= 4; i++) {
+        const y = chartTop + (chartHeight * i / 4);
+        ctx.beginPath(); ctx.moveTo(chartLeft - 5, y); ctx.lineTo(W - 20, y); ctx.stroke();
+      }
+
+      metrics.forEach((met, idx) => {
+        const groupX = chartLeft + idx * (barW * 2 + groupGap + 15);
+
+        const mH = (met.m / met.max) * chartHeight;
+        const sH = (met.s / met.max) * chartHeight;
+
+        ctx.fillStyle = '#4DB8FF';
+        ctx.beginPath();
+        const mX = groupX, mY = chartBottom - mH;
+        roundRect(ctx, mX, mY, barW, mH, 6);
+        ctx.fill();
+
+        ctx.fillStyle = '#6BCB77';
+        ctx.beginPath();
+        const sX = groupX + barW + 8, sY = chartBottom - sH;
+        roundRect(ctx, sX, sY, barW, sH, 6);
+        ctx.fill();
+
+        ctx.fillStyle = '#0F172A';
+        ctx.font = 'bold 13px Nunito, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(String(met.m), mX + barW / 2, mY - 6);
+        ctx.fillText(String(met.s), sX + barW / 2, sY - 6);
+
+        ctx.fillStyle = '#64748B';
+        ctx.font = 'bold 12px Nunito, sans-serif';
+        ctx.fillText(met.label, groupX + barW + 4, chartBottom + 20);
+      });
+
+      ctx.fillStyle = '#4DB8FF';
+      roundRect(ctx, W - 150, 8, 14, 14, 3); ctx.fill();
+      ctx.fillStyle = '#0F172A';
+      ctx.font = 'bold 12px Nunito, sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText('Maths', W - 130, 19);
+
+      ctx.fillStyle = '#6BCB77';
+      roundRect(ctx, W - 80, 8, 14, 14, 3); ctx.fill();
+      ctx.fillStyle = '#0F172A';
+      ctx.fillText('Science', W - 60, 19);
+    }
+
+    function renderParentAccuracyChart(mAcc, sAcc, mRec, sRec) {
+      const canvas = document.getElementById('parent-accuracy-chart');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      const W = canvas.width, H = canvas.height;
+      ctx.clearRect(0, 0, W, H);
+
+      const cx = W / 2, cy = H / 2 + 10, radius = Math.min(W, H) / 2 - 50;
+
+      function drawDonut(cx, cy, r, pct, color, label, offsetX) {
+        const startAngle = -Math.PI / 2;
+        const endAngle = startAngle + (pct / 100) * Math.PI * 2;
+
+        ctx.beginPath();
+        ctx.arc(cx + offsetX, cy, r, 0, Math.PI * 2);
+        ctx.strokeStyle = '#E2E8F0';
+        ctx.lineWidth = 22;
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.arc(cx + offsetX, cy, r, startAngle, endAngle);
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 22;
+        ctx.lineCap = 'round';
+        ctx.stroke();
+        ctx.lineCap = 'butt';
+
+        ctx.fillStyle = '#0F172A';
+        ctx.font = 'bold 28px Nunito, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(`${pct}%`, cx + offsetX, cy + 10);
+
+        ctx.fillStyle = '#64748B';
+        ctx.font = 'bold 13px Nunito, sans-serif';
+        ctx.fillText(label, cx + offsetX, cy + r + 35);
+      }
+
+      drawDonut(cx, cy, radius * 0.6, mAcc, '#4DB8FF', '📐 Maths Accuracy', -radius - 10);
+      drawDonut(cx, cy, radius * 0.6, sAcc, '#6BCB77', '🔬 Science Accuracy', radius + 10);
+
+      ctx.fillStyle = '#64748B';
+      ctx.font = 'bold 12px Nunito, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(`Maths: ${mRec.firstTryCorrect || 0}/${mRec.totalQuestionsSeen || 0} correct`, cx - radius - 10, cy + radius * 0.6 + 55);
+      ctx.fillText(`Science: ${sRec.firstTryCorrect || 0}/${sRec.totalQuestionsSeen || 0} correct`, cx + radius + 10, cy + radius * 0.6 + 55);
+    }
+
+    function roundRect(ctx, x, y, w, h, r) {
+      if (h <= 0) { h = 1; }
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.lineTo(x + w - r, y);
+      ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+      ctx.lineTo(x + w, y + h - r);
+      ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+      ctx.lineTo(x + r, y + h);
+      ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+      ctx.lineTo(x, y + r);
+      ctx.quadraticCurveTo(x, y, x + r, y);
+      ctx.closePath();
+    }
+
+    function renderParentGradeDetails(subjectKey, subRec, containerId) {
+      const container = document.getElementById(containerId);
+      if (!container) return;
+      const topics = SUBJECTS[subjectKey] || [];
+      const passed = (subRec.checkpoint && subRec.checkpoint.passedTopics) || [];
+      const currentIdx = subRec.checkpoint ? (subRec.checkpoint.topicIdx || 0) : 0;
+
+      let html = '';
+      topics.forEach((topic, idx) => {
+        const isDone = passed.includes(topic.id);
+        const isCurrent = idx === currentIdx && !isDone;
+        let statusIcon = '🔒';
+        let statusText = 'Not started';
+        let bgColor = '#F8FAFC';
+        let borderColor = '#E2E8F0';
+
+        if (isDone) {
+          statusIcon = '✅';
+          statusText = 'Completed';
+          bgColor = '#F0FDF4';
+          borderColor = '#86EFAC';
+        } else if (isCurrent) {
+          statusIcon = '📖';
+          statusText = subRec.checkpoint ? subRec.checkpoint.stage : 'Learning';
+          bgColor = '#EFF6FF';
+          borderColor = '#93C5FD';
+        }
+
+        html += `<div style="padding:0.6rem 0.8rem; border-radius:12px; border:2px solid ${borderColor}; background:${bgColor}; margin-bottom:0.5rem;">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:0.5rem; flex-wrap:wrap;">
+            <div>
+              <span style="font-weight:900; font-size:0.92rem;">${statusIcon} Grade ${topic.g}</span>
+              <span style="color:var(--text-muted); font-weight:700; font-size:0.85rem; margin-left:0.4rem;">${topic.name}</span>
+            </div>
+            <span style="font-size:0.8rem; font-weight:800; padding:0.2rem 0.6rem; border-radius:999px; background:${isDone ? '#DCFCE7' : isCurrent ? '#DBEAFE' : '#F1F5F9'}; color:${isDone ? '#166534' : isCurrent ? '#1E40AF' : '#64748B'};">${statusText}</span>
+          </div>
+        </div>`;
+      });
+      container.innerHTML = html;
+    }
+
+    function renderParentRemaining(mRec, sRec, mDone, sDone) {
+      const container = document.getElementById('parent-remaining');
+      if (!container) return;
+      const mTopics = SUBJECTS.maths || [];
+      const sTopics = SUBJECTS.science || [];
+      const mPassed = (mRec.checkpoint && mRec.checkpoint.passedTopics) || [];
+      const sPassed = (sRec.checkpoint && sRec.checkpoint.passedTopics) || [];
+
+      const mRemaining = mTopics.filter(t => !mPassed.includes(t.id));
+      const sRemaining = sTopics.filter(t => !sPassed.includes(t.id));
+
+      let html = `<div style="display:grid; grid-template-columns:1fr 1fr; gap:1rem;">`;
+
+      html += `<div>
+        <div style="font-weight:900; margin-bottom:0.5rem;" class="ink-maths">📐 Maths — ${mRemaining.length} grade${mRemaining.length !== 1 ? 's' : ''} remaining</div>
+        <div class="comp-bar-track" style="margin-bottom:0.75rem;">
+          <div class="comp-bar-fill" style="width:${Math.max(Math.round((mDone / 10) * 100), 6)}%; background:var(--blue); color:#0F172A;">${mDone}/10 done</div>
+        </div>`;
+      mRemaining.forEach(t => {
+        html += `<div style="padding:0.35rem 0; font-size:0.88rem; font-weight:700; color:var(--text-muted);">🔒 Grade ${t.g}: ${t.name}</div>`;
+      });
+      if (mRemaining.length === 0) html += `<div style="font-weight:800; color:var(--green);">🎉 All 10 Maths grades completed!</div>`;
+      html += `</div>`;
+
+      html += `<div>
+        <div style="font-weight:900; margin-bottom:0.5rem;" class="ink-science">🔬 Science — ${sRemaining.length} grade${sRemaining.length !== 1 ? 's' : ''} remaining</div>
+        <div class="comp-bar-track" style="margin-bottom:0.75rem;">
+          <div class="comp-bar-fill" style="width:${Math.max(Math.round((sDone / 10) * 100), 6)}%; background:var(--green); color:#064E3B;">${sDone}/10 done</div>
+        </div>`;
+      sRemaining.forEach(t => {
+        html += `<div style="padding:0.35rem 0; font-size:0.88rem; font-weight:700; color:var(--text-muted);">🔒 Grade ${t.g}: ${t.name}</div>`;
+      });
+      if (sRemaining.length === 0) html += `<div style="font-weight:800; color:var(--green);">🎉 All 10 Science grades completed!</div>`;
+      html += `</div></div>`;
+
+      container.innerHTML = html;
+    }
+
+    function exportParentCSV() {
+      if (!parentChildProfile) return;
+      const child = parentChildProfile;
+      const mRec = (child.subjects && child.subjects.maths) || window.createDefaultSubjectState(1, 'maths');
+      const sRec = (child.subjects && child.subjects.science) || window.createDefaultSubjectState(1, 'science');
+      const mDone = (mRec.checkpoint && mRec.checkpoint.passedTopics) ? mRec.checkpoint.passedTopics.length : 0;
+      const sDone = (sRec.checkpoint && sRec.checkpoint.passedTopics) ? sRec.checkpoint.passedTopics.length : 0;
+
+      let csv = `Category,Subject,Value\n`;
+      csv += `"Student Name","—","${child.name}"\n`;
+      csv += `"Student Email","—","${child.email}"\n`;
+      csv += `"Current Grade","Maths","Grade ${mRec.grade}"\n`;
+      csv += `"Current Grade","Science","Grade ${sRec.grade}"\n`;
+      csv += `"Current Topic","Maths","${mRec.topic}"\n`;
+      csv += `"Current Topic","Science","${sRec.topic}"\n`;
+      csv += `"Status","Maths","${mRec.status}"\n`;
+      csv += `"Status","Science","${sRec.status}"\n`;
+      csv += `"First-Try Accuracy","Maths","${mRec.firstTryAccuracy || 0}% (${mRec.firstTryCorrect || 0}/${mRec.totalQuestionsSeen || 0})"\n`;
+      csv += `"First-Try Accuracy","Science","${sRec.firstTryAccuracy || 0}% (${sRec.firstTryCorrect || 0}/${sRec.totalQuestionsSeen || 0})"\n`;
+      csv += `"Grades Completed","Maths","${mDone}/10"\n`;
+      csv += `"Grades Completed","Science","${sDone}/10"\n`;
+      csv += `"Stars Earned","Maths","${mRec.stars || 0}"\n`;
+      csv += `"Stars Earned","Science","${sRec.stars || 0}"\n`;
+      csv += `"Basics Re-teach Visits","Maths","${mRec.basicsVisits || 0}"\n`;
+      csv += `"Basics Re-teach Visits","Science","${sRec.basicsVisits || 0}"\n`;
+
+      const mTopics = SUBJECTS.maths || [];
+      const sTopics = SUBJECTS.science || [];
+      const mPassed = (mRec.checkpoint && mRec.checkpoint.passedTopics) || [];
+      const sPassed = (sRec.checkpoint && sRec.checkpoint.passedTopics) || [];
+      csv += `\nGrade Breakdown — Maths\nGrade,Topic,Status\n`;
+      mTopics.forEach(t => {
+        csv += `${t.g},"${t.name}","${mPassed.includes(t.id) ? 'Completed' : 'Not completed'}"\n`;
+      });
+      csv += `\nGrade Breakdown — Science\nGrade,Topic,Status\n`;
+      sTopics.forEach(t => {
+        csv += `${t.g},"${t.name}","${sPassed.includes(t.id) ? 'Completed' : 'Not completed'}"\n`;
+      });
+
+      const blob = new Blob([csv], { type: 'text/csv' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `bloompath_parent_report_${child.name.replace(/\s+/g, '_')}_${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    // =========================================================================
     // 9. ACCESSIBILITY CONTROLS
     // =========================================================================
     function setTextScale(scale) {
@@ -8753,6 +9201,20 @@
             subject: null,
             activeSubject: null,
             lastActive: Date.now() - 450000,
+            subjects: {}
+          };
+        }
+        if (!users['parent@school.org']) {
+          users['parent@school.org'] = {
+            uid: 'par_sharma',
+            role: 'parent',
+            name: 'Mr. Sharma',
+            email: 'parent@school.org',
+            password: '123',
+            avatar: '👨‍👩‍👧',
+            childEmail: 'aarav@school.org',
+            activeSubject: null,
+            lastActive: Date.now() - 600000,
             subjects: {}
           };
         }

@@ -2,7 +2,7 @@
 // Strategy: cache-first for the single-file app, with a safe update path.
 // Bump CACHE_VERSION on any index.html change so clients refresh.
 
-const CACHE_VERSION = 'bloompath-v12';
+const CACHE_VERSION = 'bloompath-v13';
 const CORE_ASSETS = [
   './',
   './index.html',
